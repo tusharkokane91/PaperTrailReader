@@ -1,0 +1,12 @@
+# Build output
+dist/
+build/
+*.o
+
+# macOS
+.DS_Store
+
+# Local tooling / editor state
+.commandcode/
+.vscode/
+.idea/
