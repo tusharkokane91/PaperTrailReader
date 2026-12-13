@@ -2,6 +2,8 @@
 #import <WebKit/WebKit.h>
 #import "MarkdownRenderer.h"
 
+static NSString * const PTThemeDefaultsKey = @"PTThemeMode";
+
 @interface PTFileNode : NSObject
 @property (nonatomic, strong) NSURL *url;
 @property (nonatomic, copy) NSString *name;
@@ -30,6 +32,7 @@
 - (void)adjustZoom:(NSInteger)delta;
 - (void)resetZoom;
 - (void)focusFind;
+- (void)applyTheme:(PTThemeMode)mode;
 @end
 
 @interface PTReaderSplitViewController : NSSplitViewController
@@ -44,6 +47,7 @@
 - (void)goForward;
 - (void)adjustZoom:(NSInteger)delta;
 - (void)resetZoom;
+- (void)applyTheme:(PTThemeMode)mode;
 @end
 
 @interface PTAppDelegate : NSObject <NSApplicationDelegate>
@@ -268,7 +272,7 @@
 
 @implementation PTWebViewController {
     WKWebView *_webView;
-    NSView *_findBar;
+    NSVisualEffectView *_findBar;
     NSSearchField *_findField;
     NSLayoutConstraint *_findTopConstraint;
 
@@ -276,6 +280,7 @@
     NSString *_pendingFragment;
     NSNumber *_pendingScrollY;
     NSInteger _zoomPercent;
+    PTThemeMode _themeMode;
     NSMutableArray<NSURL *> *_history;
     NSInteger _historyIndex;
 
@@ -286,6 +291,7 @@
 - (instancetype)init {
     if ((self = [super initWithNibName:nil bundle:nil])) {
         _zoomPercent = 100;
+        _themeMode = (PTThemeMode)[[NSUserDefaults standardUserDefaults] integerForKey:PTThemeDefaultsKey];
         _history = [NSMutableArray array];
         _historyIndex = -1;
     }
@@ -306,9 +312,10 @@
     _webView.navigationDelegate = self;
     _webView.translatesAutoresizingMaskIntoConstraints = NO;
 
-    _findBar = [[NSView alloc] init];
-    _findBar.wantsLayer = YES;
-    _findBar.layer.backgroundColor = NSColor.windowBackgroundColor.CGColor;
+    _findBar = [[NSVisualEffectView alloc] init];
+    _findBar.material = NSVisualEffectMaterialHeaderView;
+    _findBar.blendingMode = NSVisualEffectBlendingModeWithinWindow;
+    _findBar.state = NSVisualEffectStateActive;
     _findBar.hidden = YES;
     _findBar.translatesAutoresizingMaskIntoConstraints = NO;
 
@@ -356,10 +363,7 @@
     ]];
 
     self.view = root;
-    NSString *welcome = [PTMarkdownRenderer renderDocumentWithMarkdown:@"# PaperTrail Reader\n\nSelect a file from the sidebar (`Cmd+B`) or press `Cmd+O` to open any Markdown file."
-                                                                 title:@"PaperTrail Reader"
-                                                           zoomPercent:_zoomPercent];
-    [_webView loadHTMLString:welcome baseURL:nil];
+    [self loadWelcome];
 }
 
 - (void)loadMarkdownURL:(NSURL *)url fragment:(NSString *)fragment recordHistory:(BOOL)record {
@@ -461,8 +465,26 @@
     if (!_currentURL) return;
     NSString *text = [NSString stringWithContentsOfURL:_currentURL encoding:NSUTF8StringEncoding error:nil];
     if (!text) return;
-    NSString *html = [PTMarkdownRenderer renderDocumentWithMarkdown:text title:_currentURL.lastPathComponent zoomPercent:_zoomPercent];
+    NSString *html = [PTMarkdownRenderer renderDocumentWithMarkdown:text title:_currentURL.lastPathComponent zoomPercent:_zoomPercent theme:_themeMode];
     [_webView loadHTMLString:html baseURL:_currentURL.URLByDeletingLastPathComponent];
+}
+
+- (void)loadWelcome {
+    NSString *welcome = [PTMarkdownRenderer renderDocumentWithMarkdown:@"# PaperTrail Reader\n\nSelect a file from the sidebar (`Cmd+B`) or press `Cmd+O` to open any Markdown file."
+                                                                 title:@"PaperTrail Reader"
+                                                           zoomPercent:_zoomPercent
+                                                                 theme:_themeMode];
+    [_webView loadHTMLString:welcome baseURL:nil];
+}
+
+- (void)applyTheme:(PTThemeMode)mode {
+    if (_themeMode == mode) return;
+    _themeMode = mode;
+    if (_currentURL) {
+        [self reloadPreservingScroll:YES];
+    } else {
+        [self loadWelcome];
+    }
 }
 
 - (void)watchFile:(NSURL *)url {
@@ -644,6 +666,7 @@
 }
 - (void)adjustZoom:(NSInteger)delta { [_webVC adjustZoom:delta]; }
 - (void)resetZoom { [_webVC resetZoom]; }
+- (void)applyTheme:(PTThemeMode)mode { [_webVC applyTheme:mode]; }
 
 @end
 
@@ -653,17 +676,21 @@
     NSWindow *_window;
     PTReaderSplitViewController *_readerVC;
     NSMutableArray<NSURL *> *_pendingURLs;
+    PTThemeMode _themeMode;
+    NSMenu *_themeMenu;
 }
 
 - (instancetype)init {
     if ((self = [super init])) {
         _pendingURLs = [NSMutableArray array];
+        _themeMode = (PTThemeMode)[[NSUserDefaults standardUserDefaults] integerForKey:PTThemeDefaultsKey];
     }
     return self;
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
     [self setupMenus];
+    [self applyAppearance];
     NSURL *root = [self resolveInitialRoot];
     NSURL *initialFile = [self resolveInitialFileWithRoot:root];
 
@@ -769,6 +796,21 @@
     [viewMenu addItemWithTitle:@"Zoom In" action:@selector(zoomInAction) keyEquivalent:@"+"];
     [viewMenu addItemWithTitle:@"Zoom Out" action:@selector(zoomOutAction) keyEquivalent:@"-"];
     [viewMenu addItemWithTitle:@"Actual Size" action:@selector(zoomResetAction) keyEquivalent:@"0"];
+    [viewMenu addItem:[NSMenuItem separatorItem]];
+
+    NSMenuItem *themeItem = [[NSMenuItem alloc] initWithTitle:@"Theme" action:nil keyEquivalent:@""];
+    _themeMenu = [[NSMenu alloc] initWithTitle:@"Theme"];
+    NSArray<NSString *> *themeTitles = @[@"System", @"Light", @"Dark"];
+    for (NSInteger mode = 0; mode < (NSInteger)themeTitles.count; mode++) {
+        NSMenuItem *item = [_themeMenu addItemWithTitle:themeTitles[(NSUInteger)mode]
+                                                 action:@selector(themeAction:)
+                                          keyEquivalent:@""];
+        item.target = self;
+        item.tag = mode;
+        item.state = (mode == _themeMode) ? NSControlStateValueOn : NSControlStateValueOff;
+    }
+    themeItem.submenu = _themeMenu;
+    [viewMenu addItem:themeItem];
     viewItem.submenu = viewMenu;
 
     NSApp.mainMenu = mainMenu;
@@ -784,6 +826,30 @@
 - (void)zoomInAction { [_readerVC adjustZoom:10]; }
 - (void)zoomOutAction { [_readerVC adjustZoom:-10]; }
 - (void)zoomResetAction { [_readerVC resetZoom]; }
+
+- (void)applyAppearance {
+    switch (_themeMode) {
+        case PTThemeModeLight:
+            NSApp.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
+            break;
+        case PTThemeModeDark:
+            NSApp.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+            break;
+        default:
+            NSApp.appearance = nil;
+            break;
+    }
+}
+
+- (void)themeAction:(NSMenuItem *)sender {
+    _themeMode = (PTThemeMode)sender.tag;
+    [[NSUserDefaults standardUserDefaults] setInteger:_themeMode forKey:PTThemeDefaultsKey];
+    [self applyAppearance];
+    [_readerVC applyTheme:_themeMode];
+    for (NSMenuItem *item in _themeMenu.itemArray) {
+        item.state = (item.tag == _themeMode) ? NSControlStateValueOn : NSControlStateValueOff;
+    }
+}
 
 @end
 

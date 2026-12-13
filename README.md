@@ -10,8 +10,8 @@ A lightweight native macOS Markdown reader built with `AppKit` + `WKWebView`. No
 - **Markdown rendering** — headings with anchor IDs, nested/ordered/task lists, tables with alignment, blockquotes, fenced code blocks, inline images (local and remote), inline styles, `<details>/<summary>`, `<sup>`/`<sub>`.
 - **Syntax highlighting** — small built-in highlighter covering Kotlin/Java/JS/TS/Python/Swift/C-family plus shell/YAML/TOML/Ruby comment styles.
 - **In-page find**, **zoom**, **back/forward history**, and a collapsible sidebar.
+- **Theme selection** — **View → Theme → System / Light / Dark**. The choice is remembered across launches and applies to both the window chrome and the rendered page.
 - **Universal binary** — builds as a single arm64 + x86_64 app.
-- **Light and dark** themes that follow the system appearance.
 
 ## Requirements
 

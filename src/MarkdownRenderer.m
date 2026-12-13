@@ -793,20 +793,28 @@ static BOOL PTParseLink(NSString *s, NSUInteger bracketStart, NSString **outLabe
 
 + (NSString *)renderDocumentWithMarkdown:(NSString *)markdown
                                    title:(NSString *)title
-                             zoomPercent:(NSInteger)zoomPercent {
+                             zoomPercent:(NSInteger)zoomPercent
+                                   theme:(PTThemeMode)theme {
     NSString *body = [self renderBlocks:markdown];
     NSString *escapedTitle = [self escapeHTML:title];
     double baseFont = MAX(11.0, 15.0 * (double)zoomPercent / 100.0);
-    return [NSString stringWithFormat:
-        @"<!doctype html><html><head><meta charset=\"utf-8\">"
-         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
-         "<title>%@</title><style>"
-         ":root{color-scheme:dark light;--bg:#0f1117;--surface:#161b24;--surface-2:#1d2430;--border:#2a3342;"
-         "--text:#e4e8f0;--muted:#94a0b5;--accent:#7da0f5;--code-fg:#c9b5ff;--kw:#8cd164;--str:#e6ac67;"
-         "--num:#b99eff;--com:#7f8a9e;--ann:#e6ac67;--decl:#7da0f5;}"
-         "@media(prefers-color-scheme:light){:root{--bg:#ffffff;--surface:#f6f8fa;--surface-2:#eef2f6;--border:#d8dee8;"
-         "--text:#1b2230;--muted:#5b667a;--accent:#2457d6;--code-fg:#6b38d4;--kw:#2c7a2c;--str:#9a5b13;--num:#6b38d4;"
-         "--com:#6e7787;--ann:#9a5b13;--decl:#1d4ed8;}}"
+
+    NSString *darkVars = @"color-scheme:dark;--bg:#0f1117;--surface:#161b24;--surface-2:#1d2430;--border:#2a3342;"
+        "--text:#e4e8f0;--muted:#94a0b5;--accent:#7da0f5;--code-fg:#c9b5ff;--kw:#8cd164;--str:#e6ac67;"
+        "--num:#b99eff;--com:#7f8a9e;--ann:#e6ac67;--decl:#7da0f5;";
+    NSString *lightVars = @"color-scheme:light;--bg:#ffffff;--surface:#f6f8fa;--surface-2:#eef2f6;--border:#d8dee8;"
+        "--text:#1b2230;--muted:#5b667a;--accent:#2457d6;--code-fg:#6b38d4;--kw:#2c7a2c;--str:#9a5b13;--num:#6b38d4;"
+        "--com:#6e7787;--ann:#9a5b13;--decl:#1d4ed8;";
+
+    NSString *themeAttr = @"";
+    if (theme == PTThemeModeLight) themeAttr = @" data-theme=\"light\"";
+    else if (theme == PTThemeModeDark) themeAttr = @" data-theme=\"dark\"";
+
+    NSString *style = [NSString stringWithFormat:
+        @"<style>:root{%@}"
+         "@media(prefers-color-scheme:light){:root:not([data-theme]){%@}}"
+         ":root[data-theme=\"light\"]{%@}"
+         ":root[data-theme=\"dark\"]{%@}"
          "*{box-sizing:border-box;}"
          "html,body{margin:0;padding:0;background:var(--bg);color:var(--text);"
          "font-family:-apple-system,BlinkMacSystemFont,\"SF Pro Text\",\"Helvetica Neue\",sans-serif;"
@@ -838,11 +846,17 @@ static BOOL PTParseLink(NSString *s, NSUInteger bracketStart, NSString **outLabe
          "tr:nth-child(even) td{background:color-mix(in srgb,var(--surface) 60%%,transparent);}"
          "details{margin:0 0 1em 0;padding:10px 14px;background:var(--surface);border:1px solid var(--border);border-radius:8px;}"
          "summary{cursor:pointer;font-weight:600;user-select:none;}details[open] summary{margin-bottom:0.65em;}"
-         "</style></head><body><main>%@</main>"
+         "</style>",
+        darkVars, lightVars, lightVars, darkVars, baseFont];
+
+    return [NSString stringWithFormat:
+        @"<!doctype html><html%@><head><meta charset=\"utf-8\">"
+         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+         "<title>%@</title>%@</head><body><main>%@</main>"
          "<script>function copyCode(btn){const c=btn.closest('.code-wrap').querySelector('pre code').innerText;"
          "navigator.clipboard?.writeText(c).then(()=>{btn.textContent='Copied';setTimeout(()=>{btn.textContent='Copy';},1200);});}"
          "</script></body></html>",
-        escapedTitle, baseFont, body];
+        themeAttr, escapedTitle, style, body];
 }
 
 @end
