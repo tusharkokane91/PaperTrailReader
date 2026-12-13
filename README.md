@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/icon.png" width="112" alt="PaperTrail Reader icon"></p>
+
 # PaperTrail Reader
 
 A lightweight native macOS Markdown reader built with `AppKit` + `WKWebView`. No Electron, no web server, no external dependencies — just a small Objective-C app and a hand-written Markdown renderer.
@@ -60,6 +62,12 @@ src/
   main.m               App delegate, sidebar, split view, web view, menus
   MarkdownRenderer.h   Renderer interface
   MarkdownRenderer.m   Markdown parser + HTML/CSS output + syntax highlighter
+assets/
+  AppIcon.icns         App icon used by the built bundle
+  icon.png             Icon preview used in this README
+tools/
+  make_icon.m          Draws the icon with Core Graphics
+  make_icon.sh         Regenerates assets/AppIcon.icns and icon.png
 build_app.sh           Builds the .app bundle with clang
 ```
 
