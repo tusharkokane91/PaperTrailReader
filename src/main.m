@@ -300,6 +300,8 @@
     NSView *root = [[NSView alloc] init];
     WKWebViewConfiguration *cfg = [[WKWebViewConfiguration alloc] init];
     [cfg.preferences setValue:@YES forKey:@"developerExtrasEnabled"];
+    [cfg.preferences setValue:@YES forKey:@"allowFileAccessFromFileURLs"];
+    [cfg.preferences setValue:@YES forKey:@"allowUniversalAccessFromFileURLs"];
     _webView = [[WKWebView alloc] initWithFrame:NSZeroRect configuration:cfg];
     _webView.navigationDelegate = self;
     _webView.translatesAutoresizingMaskIntoConstraints = NO;
@@ -743,7 +745,13 @@
     NSMenuItem *editItem = [[NSMenuItem alloc] init];
     [mainMenu addItem:editItem];
     NSMenu *editMenu = [[NSMenu alloc] initWithTitle:@"Edit"];
+    [editMenu addItemWithTitle:@"Undo" action:@selector(undo:) keyEquivalent:@"z"];
+    [editMenu addItemWithTitle:@"Redo" action:@selector(redo:) keyEquivalent:@"Z"];
+    [editMenu addItem:[NSMenuItem separatorItem]];
+    [editMenu addItemWithTitle:@"Cut" action:@selector(cut:) keyEquivalent:@"x"];
     [editMenu addItemWithTitle:@"Copy" action:@selector(copy:) keyEquivalent:@"c"];
+    [editMenu addItemWithTitle:@"Paste" action:@selector(paste:) keyEquivalent:@"v"];
+    [editMenu addItemWithTitle:@"Delete" action:@selector(delete:) keyEquivalent:@""];
     [editMenu addItemWithTitle:@"Select All" action:@selector(selectAll:) keyEquivalent:@"a"];
     [editMenu addItem:[NSMenuItem separatorItem]];
     [editMenu addItemWithTitle:@"Find in Page…" action:@selector(findAction) keyEquivalent:@"f"];

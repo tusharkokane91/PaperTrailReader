@@ -7,15 +7,20 @@ A lightweight native macOS Markdown reader built with `AppKit` + `WKWebView`. No
 - **Native macOS app** — AppKit window, `NSSplitViewController`, `WKWebView` for rendering.
 - **Collapsible sidebar file tree** with live filter (shows all `.md` / `.markdown` files under the opened folder).
 - **Live reload** — watches the open file and re-renders automatically on save, preserving scroll position.
-- **Markdown rendering** — headings with anchor IDs, nested/ordered/task lists, tables with alignment, blockquotes, fenced code blocks, inline styles, `<details>/<summary>`, `<sup>`/`<sub>`.
+- **Markdown rendering** — headings with anchor IDs, nested/ordered/task lists, tables with alignment, blockquotes, fenced code blocks, inline images (local and remote), inline styles, `<details>/<summary>`, `<sup>`/`<sub>`.
 - **Syntax highlighting** — small built-in highlighter covering Kotlin/Java/JS/TS/Python/Swift/C-family plus shell/YAML/TOML/Ruby comment styles.
 - **In-page find**, **zoom**, **back/forward history**, and a collapsible sidebar.
+- **Universal binary** — builds as a single arm64 + x86_64 app.
 - **Light and dark** themes that follow the system appearance.
 
 ## Requirements
 
 - macOS 13 (Ventura) or newer
 - Xcode Command Line Tools (`xcode-select --install`) — provides `clang` and the AppKit/WebKit SDKs
+
+## Prebuilt builds
+
+Tagged releases include a universal `PaperTrailReader.zip` built in CI. It is ad-hoc signed but **not notarized**, so on first launch macOS may refuse to open it. Either right-click the app → **Open**, or build from source.
 
 ## Build & Install
 
@@ -24,7 +29,7 @@ sh build_app.sh            # builds dist/PaperTrail Reader.app
 sh build_app.sh --install  # builds and copies to /Applications
 ```
 
-There are no prebuilt binaries: build locally so you get a binary signed for your machine and avoid Gatekeeper quarantine on downloaded unsigned apps.
+The build script produces a universal (arm64 + x86_64) app on Apple Silicon, ad-hoc signs the bundle, and needs only the Command Line Tools.
 
 ## Usage
 
@@ -60,9 +65,9 @@ build_app.sh           Builds the .app bundle with clang
 
 ## Notes & limitations
 
-- Images in Markdown are rendered as their alt text; inline images are not loaded.
 - The syntax highlighter is heuristic and language-agnostic rather than a full lexer.
-- Link targets are limited to `http`, `https`, `mailto`, `tel`, `file` and in-page anchors.
+- Link targets are limited to `http`, `https`, `mailto`, `tel`, `file` and in-page anchors; image sources additionally allow `data:image/*`. Other schemes are dropped.
+- Releases are not notarized (no Apple Developer certificate), so downloaded builds require a right-click → **Open** on first launch.
 
 ## License
 

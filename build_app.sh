@@ -52,12 +52,19 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 </plist>
 PLIST
 
-clang -O2 -fobjc-arc -Wall -Wextra -Wno-unused-parameter \
+ARCH_FLAGS=""
+if [ "$(uname -m)" = "arm64" ]; then
+    ARCH_FLAGS="-arch arm64 -arch x86_64"
+fi
+
+clang $ARCH_FLAGS -O2 -fobjc-arc -Wall -Wextra -Wno-unused-parameter \
     -framework AppKit \
     -framework WebKit \
     "$SRC/MarkdownRenderer.m" \
     "$SRC/main.m" \
     -o "$MACOS/PaperTrailReader"
+
+codesign --force --sign - "$APP" >/dev/null 2>&1 || true
 
 echo "Built $APP"
 

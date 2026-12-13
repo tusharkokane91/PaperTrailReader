@@ -62,6 +62,22 @@ static NSString * _Nullable PTSanitizeHref(NSString *url) {
     return [allowed containsObject:[prefix lowercaseString]] ? url : nil;
 }
 
+static NSString * _Nullable PTSanitizeImageSrc(NSString *url) {
+    NSString *trimmed = [url stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (trimmed.length == 0) return nil;
+    NSRange colon = [trimmed rangeOfString:@":"];
+    if (colon.location == NSNotFound) return url;
+    NSString *prefix = [trimmed substringToIndex:colon.location];
+    if ([prefix containsString:@"/"] || [prefix containsString:@"?"]) return url;
+    NSString *scheme = [prefix lowercaseString];
+    if ([scheme isEqualToString:@"data"]) {
+        NSString *rest = [[trimmed substringFromIndex:colon.location + 1] lowercaseString];
+        return [rest hasPrefix:@"image/"] ? url : nil;
+    }
+    NSSet<NSString *> *allowed = [NSSet setWithArray:@[@"http", @"https", @"file"]];
+    return [allowed containsObject:scheme] ? url : nil;
+}
+
 @implementation PTMarkdownRenderer
 
 + (NSString *)escapeHTML:(NSString *)text {
@@ -267,9 +283,18 @@ static BOOL PTMatchHeading(NSString *line, NSInteger *outLevel, NSString **outTi
     while (hashes < (NSInteger)trimmed.length && [trimmed characterAtIndex:hashes] == '#') hashes++;
     if (hashes < 1 || hashes > 6) return NO;
     if (hashes >= (NSInteger)trimmed.length || [trimmed characterAtIndex:hashes] != ' ') return NO;
-    NSString *title = [[trimmed substringFromIndex:hashes] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
-    NSRegularExpression *trail = [NSRegularExpression regularExpressionWithPattern:@"\\s+#+$" options:0 error:nil];
-    title = [trail stringByReplacingMatchesInString:title options:0 range:NSMakeRange(0, title.length) withTemplate:@""];
+
+    NSInteger len = (NSInteger)trimmed.length;
+    NSInteger hashEnd = len;
+    while (hashEnd > hashes && [trimmed characterAtIndex:hashEnd - 1] == '#') hashEnd--;
+    NSInteger titleEnd = len;
+    if (hashEnd < len) {
+        NSInteger spaceEnd = hashEnd;
+        while (spaceEnd > hashes && [trimmed characterAtIndex:spaceEnd - 1] == ' ') spaceEnd--;
+        if (spaceEnd < hashEnd) titleEnd = spaceEnd;
+    }
+    NSString *title = [trimmed substringWithRange:NSMakeRange((NSUInteger)hashes, (NSUInteger)(titleEnd - hashes))];
+    title = [title stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
     *outLevel = hashes;
     *outTitle = title;
     return YES;
@@ -373,6 +398,23 @@ static NSUInteger PTFindSingleMarker(NSString *s, NSUInteger start, unichar ch) 
     return NSNotFound;
 }
 
+static NSString *PTSplitLinkTarget(NSString *raw) {
+    NSString *t = [raw stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    NSInteger depth = 0;
+    for (NSUInteger k = 0; k < t.length; k++) {
+        unichar c = [t characterAtIndex:k];
+        if (c == '(') depth++;
+        else if (c == ')') depth--;
+        else if ((c == ' ' || c == '\t') && depth == 0) {
+            NSString *rest = [[t substringFromIndex:k] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+            if ([rest hasPrefix:@"\""] || [rest hasPrefix:@"'"] || [rest hasPrefix:@"("]) {
+                return [t substringToIndex:k];
+            }
+        }
+    }
+    return t;
+}
+
 static BOOL PTParseLink(NSString *s, NSUInteger bracketStart, NSString **outLabel, NSString **outURL, NSUInteger *outEnd) {
     NSUInteger i = bracketStart + 1;
     NSInteger depth = 1;
@@ -394,7 +436,8 @@ static BOOL PTParseLink(NSString *s, NSUInteger bracketStart, NSString **outLabe
     }
     if (parenDepth != 0) return NO;
     *outLabel = label;
-    *outURL = [s substringWithRange:NSMakeRange(i + 1, j - 1 - (i + 1))];
+    NSString *rawTarget = [s substringWithRange:NSMakeRange(i + 1, j - 1 - (i + 1))];
+    *outURL = PTSplitLinkTarget(rawTarget);
     *outEnd = j;
     return YES;
 }
@@ -443,7 +486,12 @@ static BOOL PTParseLink(NSString *s, NSUInteger bracketStart, NSString **outLabe
             NSString *lbl = nil, *url = nil;
             NSUInteger end = 0;
             if (PTParseLink(s, i + 1, &lbl, &url, &end)) {
-                [out appendString:[self escapeHTML:lbl]];
+                NSString *src = PTSanitizeImageSrc(url);
+                if (src) {
+                    [out appendFormat:@"<img src=\"%@\" alt=\"%@\" loading=\"lazy\">", [self escapeHTML:src], [self escapeHTML:lbl]];
+                } else {
+                    [out appendString:[self escapeHTML:lbl]];
+                }
                 i = end;
                 continue;
             }
@@ -769,6 +817,7 @@ static BOOL PTParseLink(NSString *s, NSUInteger bracketStart, NSString **outLabe
          "h2{font-size:1.42em;padding-bottom:0.25em;border-bottom:1px solid var(--border);}"
          "h3{font-size:1.18em;}h4{font-size:1.04em;color:var(--muted);}"
          "p{margin:0 0 0.95em 0;}a{color:var(--accent);text-decoration:none;}a:hover{text-decoration:underline;}"
+         "img{max-width:100%%;height:auto;border-radius:6px;vertical-align:middle;}"
          "ul,ol{margin:0 0 1em 0;padding-left:1.55em;}li{margin:0.25em 0;}"
          "li input[type=\"checkbox\"]{margin-right:0.45em;accent-color:var(--accent);pointer-events:none;}"
          "hr{border:none;border-top:1px solid var(--border);margin:1.6em 0;}"
